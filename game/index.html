@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emberforge — Duel of the Rustbound Alchemist</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    background: #070b14 radial-gradient(1100px 620px at 50% 38%, #1b2742 0%, #0d1526 55%, #070b14 100%);
+    color: #f3ead2; font-family: "Trebuchet MS", "Segoe UI", Verdana, sans-serif;
+    overflow: hidden; user-select: none; -webkit-user-select: none;
+  }
+  #stage { position: relative; width: 1280px; height: 860px; margin: 0 auto; transform-origin: top center; }
+  .screen { position: absolute; inset: 0; display: none; }
+  .screen.on { display: block; }
+
+  /* ---------- shared chrome ---------- */
+  .btn {
+    display: inline-block; cursor: pointer; border: 2px solid #d9a441; border-radius: 12px;
+    background: linear-gradient(180deg, #8a5a17, #5f3c0d); color: #ffe9b8;
+    font: 700 20px "Trebuchet MS", sans-serif; letter-spacing: .06em; padding: 13px 34px;
+    box-shadow: 0 5px 0 #2c1c05, 0 10px 22px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,233,184,.6);
+    text-transform: uppercase;
+  }
+  .btn:hover { filter: brightness(1.18); }
+  .btn:active { transform: translateY(3px); box-shadow: 0 2px 0 #2c1c05, 0 6px 14px rgba(0,0,0,.5); }
+  .btn.small { font-size: 15px; padding: 9px 20px; border-radius: 10px; }
+  .btn.ghost { background: linear-gradient(180deg, #26334f, #16203a); border-color: #5d739c; color: #cfe0ff; box-shadow: 0 5px 0 #0a1120, 0 10px 22px rgba(0,0,0,.5); }
+  .btn:disabled { opacity: .38; cursor: not-allowed; filter: grayscale(.5); }
+  .panel {
+    background: linear-gradient(180deg, rgba(28,39,66,.96), rgba(14,21,40,.97));
+    border: 2px solid #43598a; border-radius: 16px;
+    box-shadow: 0 18px 44px rgba(0,0,0,.6), inset 0 1px 0 rgba(190,214,255,.25);
+  }
+
+  /* ---------- title ---------- */
+  #scr-title { text-align: center; padding-top: 34px;
+    background: radial-gradient(760px 420px at 50% 30%, rgba(255,140,40,.20), transparent 65%); }
+  .crest { font-size: 74px; color: #ffb340; text-shadow: 0 0 34px rgba(255,140,40,.85), 0 4px 0 #6b3a06; line-height: 1; }
+  h1.logo {
+    font-family: Georgia, "Times New Roman", serif; font-size: 96px; letter-spacing: .14em; font-weight: 900;
+    background: linear-gradient(180deg, #fff3cf 8%, #ffc95e 45%, #c47b12 78%, #ffe1a0 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 5px 0 rgba(60,32,2,.9)) drop-shadow(0 12px 26px rgba(0,0,0,.65));
+    margin: 6px 0 2px;
+  }
+  .subtitle { font-size: 23px; letter-spacing: .34em; color: #b9cdf2; text-transform: uppercase; }
+  .duelists { display: flex; justify-content: center; gap: 44px; margin: 34px 0 8px; }
+  .duelist { width: 330px; padding: 18px 20px 14px; }
+  .duelist .face { font-size: 64px; line-height: 1.05; }
+  .duelist.you .face { color: #ffd166; text-shadow: 0 0 26px rgba(255,180,60,.8); }
+  .duelist.warden .face { color: #7ee0ff; text-shadow: 0 0 26px rgba(80,200,255,.8); }
+  .duelist h3 { font-family: Georgia, serif; font-size: 25px; letter-spacing: .05em; margin: 4px 0; }
+  .duelist p { font-size: 15.5px; line-height: 1.45; color: #c7d4ee; }
+  .vs { align-self: center; font-family: Georgia, serif; font-size: 44px; font-style: italic; color: #ff8c42;
+        text-shadow: 0 0 22px rgba(255,120,40,.8); }
+  .title-btns { margin-top: 26px; display: flex; gap: 20px; justify-content: center; }
+  .title-foot { margin-top: 16px; font-size: 15px; color: #8fa5c9; letter-spacing: .08em; }
+  #title-fan { display: flex; justify-content: center; margin-top: 20px; height: 148px; }
+  #title-fan .card { margin: 0 -14px; box-shadow: 0 16px 34px rgba(0,0,0,.65); }
+  #help { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); width: 720px;
+          padding: 30px 38px; display: none; z-index: 40; text-align: left; }
+  #help.on { display: block; }
+  #help h2 { font-family: Georgia, serif; color: #ffc95e; letter-spacing: .08em; margin-bottom: 14px; font-size: 30px; }
+  #help li { margin: 0 0 10px 22px; font-size: 17px; line-height: 1.5; color: #dbe6fb; }
+  #help b { color: #ffd166; }
+
+  /* ---------- table ---------- */
+  #scr-game { padding: 10px 18px; }
+  .topbar { display: flex; align-items: center; gap: 16px; height: 58px; }
+  .hero { display: flex; align-items: center; gap: 12px; padding: 7px 16px 7px 10px; border-radius: 14px;
+          background: linear-gradient(180deg, rgba(30,42,72,.95), rgba(15,23,44,.95));
+          border: 2px solid #43598a; box-shadow: 0 8px 20px rgba(0,0,0,.5); min-width: 372px; }
+  .hero .face { font-size: 38px; line-height: 1; }
+  .hero.warden .face { color: #7ee0ff; text-shadow: 0 0 16px rgba(80,200,255,.8); }
+  .hero.you .face { color: #ffd166; text-shadow: 0 0 16px rgba(255,180,60,.8); }
+  .hero .who { font-family: Georgia, serif; font-size: 19px; letter-spacing: .04em; white-space: nowrap; }
+  .hpbar { width: 138px; height: 17px; border-radius: 9px; background: #0a0f1e; border: 1px solid #54688f; overflow: hidden; margin-top: 3px; }
+  .hpfill { height: 100%; background: linear-gradient(90deg, #e63b2e, #ff7a45); transition: width .45s ease; }
+  .hero.you .hpfill { background: linear-gradient(90deg, #2fae5f, #7ee787); }
+  .hpnum { font-size: 21px; font-weight: 800; color: #fff; min-width: 74px; }
+  .hpnum small { font-size: 13px; color: #9db4da; font-weight: 600; }
+  .shield { font-size: 17px; font-weight: 800; color: #7ee0ff; white-space: nowrap; }
+  .clock { margin: 0 auto; text-align: center; padding: 6px 22px; border-radius: 14px;
+           background: linear-gradient(180deg, #3a2a10, #211705); border: 2px solid #d9a441;
+           box-shadow: 0 8px 20px rgba(0,0,0,.5), 0 0 22px rgba(255,170,50,.25); }
+  .clock .turn { font-family: Georgia, serif; font-size: 23px; color: #ffd166; letter-spacing: .1em; }
+  .clock .doom { font-size: 13px; color: #e8c98a; letter-spacing: .12em; text-transform: uppercase; }
+  .piles { font-size: 15px; color: #b9cdf2; text-align: right; line-height: 1.5; min-width: 150px; }
+  .piles b { color: #fff; font-size: 17px; }
+
+  .rowlabel { font-size: 12.5px; letter-spacing: .3em; color: #7e94bd; text-transform: uppercase; margin: 5px 4px 4px; }
+  .hand { display: flex; gap: 12px; justify-content: center; min-height: 112px; }
+  .board { display: flex; gap: 18px; justify-content: center; }
+  .slot { width: 166px; height: 164px; border-radius: 14px; position: relative;
+          border: 2px dashed rgba(126,160,220,.45);
+          background: radial-gradient(120px 90px at 50% 45%, rgba(90,130,200,.16), rgba(10,16,32,.35));
+          box-shadow: inset 0 0 26px rgba(0,0,0,.55); }
+  .slot .socket { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+                  font-size: 44px; color: rgba(126,160,220,.35); }
+  .slot.valid { border-color: #ffd166; box-shadow: 0 0 0 3px rgba(255,209,102,.35), 0 0 30px rgba(255,180,60,.45), inset 0 0 26px rgba(0,0,0,.4); cursor: pointer; }
+  .midline { display: flex; align-items: center; gap: 16px; margin: 6px 2px 2px; }
+  .midline .rule { flex: 1; height: 2px; background: linear-gradient(90deg, transparent, #d9a441, transparent); }
+  .banner { font-family: Georgia, serif; font-size: 21px; letter-spacing: .14em; color: #ffd166;
+            text-shadow: 0 0 18px rgba(255,170,50,.75); text-transform: uppercase; white-space: nowrap; }
+
+  /* ---------- cards ---------- */
+  .card { position: relative; width: 144px; height: 176px; border-radius: 14px; flex: none;
+          border: 3px solid #8a6a2f; color: #241a08;
+          background: linear-gradient(165deg, #fdf6df 0%, #f3e3b3 55%, #e2c98a 100%);
+          box-shadow: 0 10px 24px rgba(0,0,0,.6), inset 0 0 0 2px rgba(255,255,255,.55);
+          transition: transform .16s ease, box-shadow .16s ease; }
+  .card.mini { width: 108px; height: 112px; border-width: 2px; }
+  .card .art { position: absolute; left: 9px; right: 9px; top: 33px; height: 66px; border-radius: 9px;
+               display: flex; align-items: center; justify-content: center; font-size: 54px;
+               border: 2px solid rgba(60,40,8,.45); text-shadow: 0 3px 0 rgba(0,0,0,.35); }
+  .card.mini .art { top: 23px; height: 38px; font-size: 28px; left: 6px; right: 6px; }
+  .card .name { position: absolute; left: 0; right: 0; top: 0; height: 30px; padding: 5px 6px 0 40px;
+                font: 800 13px Georgia, serif; letter-spacing: .02em; color: #fff8e6; white-space: nowrap; overflow: hidden;
+                background: linear-gradient(180deg, rgba(46,32,10,.92), rgba(46,32,10,.75)); border-radius: 11px 11px 0 0; }
+  .card.mini .name { height: 21px; font-size: 8.5px; padding: 4px 2px 0 29px; }
+  .card .cost { position: absolute; left: -9px; top: -9px; width: 42px; height: 42px; border-radius: 50%; z-index: 3;
+                background: radial-gradient(circle at 35% 30%, #ffe9a8, #ffb340 55%, #c47b12);
+                border: 3px solid #6b3a06; color: #3a2002; font: 900 24px Georgia, serif;
+                display: flex; align-items: center; justify-content: center;
+                box-shadow: 0 4px 12px rgba(0,0,0,.55), 0 0 16px rgba(255,180,60,.65); }
+  .card.mini .cost { width: 33px; height: 33px; font-size: 19px; left: -7px; top: -7px; }
+  .card .text { position: absolute; left: 9px; right: 9px; top: 102px; font-size: 12px; line-height: 1.25;
+                text-align: center; color: #3d2c10; font-weight: 600; }
+  .card.mini .text { top: 63px; font-size: 9px; line-height: 1.2; left: 5px; right: 5px; line-height: 1.25; }
+  .card .stats { position: absolute; left: 8px; right: 8px; bottom: 7px; display: flex; justify-content: space-between; }
+  .stat { min-width: 44px; text-align: center; border-radius: 9px; padding: 2px 6px; color: #fff;
+          font: 900 19px Georgia, serif; border: 2px solid rgba(0,0,0,.4); }
+  .stat.atk { background: linear-gradient(180deg, #e63b2e, #9c1f14); }
+  .stat.hp  { background: linear-gradient(180deg, #2fae5f, #17663a); }
+  .card.mini .stat { min-width: 34px; font-size: 15px; padding: 1px 4px; }
+  .card.spell .stats { justify-content: center; }
+  .card.spell .stat { background: linear-gradient(180deg, #7a4fd0, #4a2a8a); font-size: 13px; letter-spacing: .14em; padding: 4px 12px; }
+  .card.playable { cursor: pointer; }
+  .card.playable:hover, .card.selected { transform: translateY(-16px) scale(1.05); z-index: 5;
+          box-shadow: 0 22px 38px rgba(0,0,0,.65), 0 0 0 3px #ffd166, 0 0 34px rgba(255,180,60,.8); }
+  .card.dim { filter: saturate(.45) brightness(.78); }
+  .card.onboard { width: 166px; height: 164px; }
+  .card.onboard .art { height: 60px; }
+  .card.onboard .text { top: 96px; }
+  .card.hurt { animation: shake .38s ease; }
+  @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-7px) rotate(-1.4deg)} 60%{transform:translateX(6px) rotate(1.2deg)} }
+  .floatdmg { position: absolute; z-index: 30; font: 900 40px Georgia, serif; color: #ff5a3c;
+              text-shadow: 0 0 14px rgba(255,60,30,.9), 0 3px 0 #4d0d04; pointer-events: none;
+              animation: floatup 1.25s ease forwards; }
+  .floatdmg.good { color: #7ee787; text-shadow: 0 0 14px rgba(60,220,110,.9), 0 3px 0 #0d3d1e; }
+  .floatdmg.gold { color: #ffd166; text-shadow: 0 0 16px rgba(255,190,60,.95), 0 3px 0 #4d3004; }
+  @keyframes floatup { 0%{opacity:0; transform:translateY(14px) scale(.7)} 18%{opacity:1; transform:translateY(0) scale(1.12)} 100%{opacity:0; transform:translateY(-64px) scale(1)} }
+
+  .rail { position: absolute; top: 238px; width: 238px; padding: 16px 18px; z-index: 1; }
+  .rail.left { left: 18px; } .rail.right { right: 18px; }
+  .rail h4 { font-family: Georgia, serif; font-size: 17px; letter-spacing: .14em; color: #ffd166;
+             text-transform: uppercase; margin-bottom: 10px; }
+  .rail p { font-size: 14px; line-height: 1.5; color: #c7d4ee; margin-bottom: 10px; }
+  .rail b { color: #fff; }
+  .rail .glyph { font-size: 30px; color: #ffb340; text-shadow: 0 0 16px rgba(255,160,50,.7); }
+  .controls { display: flex; align-items: center; gap: 12px; margin-top: 6px; }
+  .energy { display: flex; align-items: center; gap: 7px; padding: 9px 16px; border-radius: 12px;
+            background: linear-gradient(180deg, rgba(30,42,72,.95), rgba(15,23,44,.95)); border: 2px solid #43598a; }
+  .energy .lbl { font-size: 13px; letter-spacing: .22em; color: #9db4da; text-transform: uppercase; margin-right: 3px; }
+  .pip { display: inline-block; vertical-align: middle; width: 24px; height: 24px; border-radius: 50%; border: 2px solid #6b3a06;
+         background: radial-gradient(circle at 35% 30%, #fff3cf, #ffb340 60%, #c47b12);
+         box-shadow: 0 0 13px rgba(255,180,60,.8); }
+  .pip.spent { background: #1a2438; border-color: #3c4c6e; box-shadow: none; }
+  #log { flex: 1; height: 64px; overflow: hidden; padding: 5px 12px; font-size: 13px; line-height: 1.32; color: #c7d4ee; }
+  #log b { color: #ffd166; }
+  .hint { font-size: 12.5px; color: #7e94bd; letter-spacing: .05em; text-align: center; margin-top: 4px; }
+
+  /* ---------- end screens ---------- */
+  .endscr { text-align: center; padding-top: 138px; }
+  .endscr .big { font-family: Georgia, serif; font-size: 104px; font-weight: 900; letter-spacing: .1em; }
+  #scr-win { background: radial-gradient(820px 460px at 50% 34%, rgba(255,190,60,.30), transparent 66%); }
+  #scr-win .big { background: linear-gradient(180deg, #fff6d8, #ffc95e 55%, #c47b12);
+                  -webkit-background-clip: text; background-clip: text; color: transparent;
+                  filter: drop-shadow(0 6px 0 rgba(60,32,2,.9)) drop-shadow(0 14px 30px rgba(0,0,0,.6)); }
+  #scr-lose { background: radial-gradient(820px 460px at 50% 34%, rgba(70,140,220,.22), transparent 66%); filter: saturate(.82); }
+  #scr-lose .big { color: #a9c6ee; text-shadow: 0 6px 0 #16263f, 0 14px 30px rgba(0,0,0,.7); }
+  .endscr .face { font-size: 92px; line-height: 1.1; }
+  #scr-win .face { color: #ffd166; text-shadow: 0 0 44px rgba(255,190,60,.95); }
+  #scr-lose .face { color: #7ee0ff; text-shadow: 0 0 44px rgba(80,200,255,.9); transform: scale(1.22); display: inline-block; }
+  .endscr .sub { font-size: 25px; color: #dbe6fb; margin: 10px 0 24px; letter-spacing: .06em; }
+  .statgrid { display: flex; gap: 18px; justify-content: center; margin-bottom: 34px; }
+  .statbox { width: 196px; padding: 16px 10px 13px; }
+  .statbox .v { font-family: Georgia, serif; font-size: 44px; color: #ffd166; }
+  .statbox .k { font-size: 13px; letter-spacing: .24em; color: #9db4da; text-transform: uppercase; margin-top: 3px; }
+  .spark { position: absolute; width: 9px; height: 9px; border-radius: 2px; pointer-events: none;
+           animation: fall 2.6s ease-in infinite; }
+  @keyframes fall { 0%{transform:translateY(-30px) rotate(0); opacity:1} 100%{transform:translateY(560px) rotate(560deg); opacity:0} }
+</style>
+</head>
+<body>
+<div id="stage">
+
+  <!-- ================= TITLE ================= -->
+  <section id="scr-title" class="screen on">
+    <div class="crest">⚗</div>
+    <h1 class="logo">EMBERFORGE</h1>
+    <div class="subtitle">Duel of the Rustbound Alchemist</div>
+    <div class="duelists">
+      <div class="duelist you panel">
+        <div class="face">♞</div>
+        <h3>You, the Scavenger</h3>
+        <p>Forge the Philosopher's Stone before the tenth bell. Burn your own cards for energy — every sacrifice feeds the flame.</p>
+      </div>
+      <div class="vs">vs</div>
+      <div class="duelist warden panel">
+        <div class="face">⚙</div>
+        <h3>The Automaton Warden</h3>
+        <p>It guards the forge and never bluffs: its hand lies face-up on the table. If it still stands at turn 10, it activates — and you fall.</p>
+      </div>
+    </div>
+    <div class="title-btns">
+      <button class="btn" id="btn-play">▶ &nbsp;Enter the Forge</button>
+      <button class="btn ghost" id="btn-help">How to Play</button>
+    </div>
+    <div class="title-foot">A complete offline card duel · mouse + keyboard · no network, no accounts, just the flame</div>
+    <div id="title-fan"></div>
+    <div id="help" class="panel">
+      <h2>How to Play</h2>
+      <ul>
+        <li><b>Goal:</b> cut the Warden from 30 HP to 0 before the end of <b>turn 10</b>. If your HP hits 0 — or the Warden survives — you lose.</li>
+        <li><b>Energy:</b> you refill each turn (3, growing to 6). A card's gold circle is its cost.</li>
+        <li><b>Play:</b> click a glowing card in your hand, then click a lit slot on your row. Spells fire at once. Keys <b>1–7</b> select, <b>Enter</b> plays.</li>
+        <li><b>Transmute:</b> select a card and press <b>T</b> (or the Transmute button) to burn it for <b>+1 energy</b> this turn. Cheap cards become fuel for giants.</li>
+        <li><b>Combat:</b> press <b>End Turn</b> (or <b>E</b>). Your creatures strike left to right: the creature opposite takes the hit and strikes back; an empty lane means the blow lands on the hero. Shields soak damage first.</li>
+        <li><b>The Warden</b> then draws, plays its greediest affordable cards, and attacks the same way. Its hand is face-up — plan around it.</li>
+      </ul>
+      <button class="btn small" id="btn-help-close">Back</button>
+    </div>
+  </section>
+
+  <!-- ================= TABLE ================= -->
+  <section id="scr-game" class="screen">
+    <div class="topbar">
+      <div class="hero warden" id="hero-warden">
+        <div class="face">⚙</div>
+        <div>
+          <div class="who">Automaton Warden</div>
+          <div class="hpbar"><div class="hpfill" id="hp-warden-fill"></div></div>
+        </div>
+        <div class="hpnum"><span id="hp-warden">30</span><small> / 30 HP</small></div>
+        <div class="shield" id="shield-warden"></div>
+      </div>
+      <div class="clock">
+        <div class="turn" id="turn-lbl">TURN 1 / 10</div>
+        <div class="doom" id="doom-lbl">the tenth bell is coming</div>
+      </div>
+      <div class="piles" id="piles-warden"></div>
+    </div>
+
+    <div class="rowlabel">Warden's hand — face-up</div>
+    <div class="hand" id="hand-warden"></div>
+    <aside class="rail left panel">
+      <div class="glyph">⚔</div>
+      <h4>Three Lanes</h4>
+      <p>Creatures strike <b>left to right</b> at End Turn. The creature opposite takes the hit and strikes back.</p>
+      <p>An <b>empty lane</b> means the blow lands on the hero. <b>⛨ Shield</b> soaks damage first.</p>
+    </aside>
+    <aside class="rail right panel">
+      <div class="glyph">⚗</div>
+      <h4>Transmutation</h4>
+      <p>Burn any hand card for <b>+1 energy</b> this turn. Cheap cards are fuel; giants arrive early.</p>
+      <p>Survive to the <b>tenth bell</b> and the Warden activates. Forge fast, or fall.</p>
+    </aside>
+    <div class="board" id="board-warden" style="margin-top:6px"></div>
+
+    <div class="midline"><div class="rule"></div><div class="banner" id="banner">Your move, alchemist</div><div class="rule"></div></div>
+
+    <div class="board" id="board-you"></div>
+    <div class="rowlabel">Your hand</div>
+    <div class="hand" id="hand-you" style="min-height:176px"></div>
+
+    <div class="controls">
+      <div class="hero you" id="hero-you" style="min-width:292px">
+        <div class="face">♞</div>
+        <div>
+          <div class="who">You, the Scavenger</div>
+          <div class="hpbar"><div class="hpfill" id="hp-you-fill"></div></div>
+        </div>
+        <div class="hpnum"><span id="hp-you">24</span><small> / 24 HP</small></div>
+        <div class="shield" id="shield-you"></div>
+      </div>
+      <div class="energy"><span class="lbl">Energy</span><span id="pips"></span></div>
+      <div id="log" class="panel"></div>
+      <button class="btn small ghost" id="btn-transmute" disabled>⚗ Transmute +1</button>
+      <button class="btn" id="btn-end" style="font-size:19px;padding:13px 30px">End Turn ⏭</button>
+    </div>
+    <div class="hint">Keys: 1–7 select card · Enter play · T transmute · E end turn · R restart · H help &nbsp;|&nbsp; <span id="piles-you"></span></div>
+  </section>
+
+  <!-- ================= WIN ================= -->
+  <section id="scr-win" class="screen endscr">
+    <div class="face">⚗</div>
+    <div class="big">VICTORY</div>
+    <div class="sub">The Stone is forged. The Warden's gears grind to a halt, and the forge is yours.</div>
+    <div class="statgrid" id="win-stats"></div>
+    <button class="btn" id="btn-again-win">↻ &nbsp;Forge Again</button>
+  </section>
+
+  <!-- ================= LOSE ================= -->
+  <section id="scr-lose" class="screen endscr">
+    <div class="face">⚙</div>
+    <div class="big">DEFEAT</div>
+    <div class="sub" id="lose-sub">The Warden endures. The tenth bell tolls, and the forge goes dark.</div>
+    <div class="statgrid" id="lose-stats"></div>
+    <button class="btn" id="btn-again-lose">↻ &nbsp;Try Again</button>
+  </section>
+</div>
+
+<script>
+"use strict";
+/* ============================================================
+   EMBERFORGE — Duel of the Rustbound Alchemist
+   A complete, original, offline card duel in one file.
+   You vs the Automaton Warden: 3 lanes, energy, transmutation
+   (burn a hand card for +1 energy), shields, a 10-turn clock.
+   ============================================================ */
+
+const $ = id => document.getElementById(id);
+const MAXHP = 24, WARDENHP = 30, MAXTURN = 10, LANES = 3;
+
+/* Card pool. kind: creature (atk/hp, occupies a lane) or spell (fires at once).
+   hue paints the art window; icon is a big glyph so every card reads at a glance. */
+const POOL = [
+  { id:"sprite",  name:"Ember Sprite",   cost:1, kind:"creature", atk:2, hp:2, icon:"♨", hue:"#ff8c42",
+    text:"On play: deal 2 to the enemy hero.", onPlay:"ping2" },
+  { id:"hound",   name:"Cinder Hound",   cost:2, kind:"creature", atk:3, hp:3, icon:"♞", hue:"#e63b2e",
+    text:"Living coals, loyal teeth." },
+  { id:"golem",   name:"Iron Golem",     cost:3, kind:"creature", atk:1, hp:7, icon:"♜", hue:"#5d739c",
+    text:"On play: gain 4 Shield.", onPlay:"shield4" },
+  { id:"wisp",    name:"Chrono-Wisp",    cost:2, kind:"creature", atk:2, hp:3, icon:"◷", hue:"#7a4fd0",
+    text:"On death: enemy draws 1 fewer.", onDeath:"slowdraw" },
+  { id:"knight",  name:"Rustbound Knight", cost:4, kind:"creature", atk:5, hp:5, icon:"♟", hue:"#c47b12",
+    text:"Transmute fuel brings him early." },
+  { id:"phoenix", name:"Kiln Phoenix",   cost:5, kind:"creature", atk:6, hp:4, icon:"✦", hue:"#ffb340",
+    text:"On play: 3 damage to all foes.", onPlay:"nova3" },
+  { id:"flask",   name:"Acid Flask",     cost:2, kind:"spell", icon:"⚗", hue:"#2fae5f",
+    text:"Destroy their strongest creature.", spell:"acid" },
+  { id:"shard",   name:"Stone Shard", cost:0, kind:"spell", icon:"◆", hue:"#ffd166",
+    text:"Gain 2 energy. Draw a card.", spell:"shard" },
+  { id:"ward",    name:"Aegis Ward",     cost:1, kind:"spell", icon:"⛨", hue:"#38b6d9",
+    text:"Gain 6 Shield.", spell:"ward" },
+  { id:"surge",   name:"Forge Surge",    cost:2, kind:"spell", icon:"▲", hue:"#ff5a3c",
+    text:"Your creatures get +2 attack.", spell:"surge" },
+];
+const byId = Object.fromEntries(POOL.map(c => [c.id, c]));
+/* A 26-card deck: cheap fuel, mid bodies, two finishers, answers. */
+const DECKLIST = ["sprite","sprite","sprite","hound","hound","hound","golem","golem",
+  "wisp","wisp","knight","knight","phoenix","flask","flask","shard","shard",
+  "ward","ward","surge","surge","sprite","hound","golem","wisp","knight"];
+
+let S = null;           // whole game state
+let uid = 1;
+function inst(id){ const b = byId[id]; return { ...b, uid: uid++, curHp: b.hp || 0, bonusAtk: 0 }; }
+function shuffle(a, rnd){ for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function mulberry(seed){ return function(){ seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+  let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+  return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+function newSide(rnd, hp){
+  return { hp: hp, shield: 0, energy: 0, maxEnergy: 0,
+           deck: shuffle(DECKLIST.map(inst), rnd), hand: [], board: [null, null, null],
+           discard: 0, drawPenalty: 0 };
+}
+function newGame(seed){
+  const rnd = seed != null ? mulberry(seed) : Math.random;
+  uid = 1;
+  S = { turn: 1, phase: "you", selected: -1, busy: false, over: false,
+        you: newSide(rnd, MAXHP), warden: newSide(rnd, WARDENHP),
+        stats: { dealt: 0, taken: 0, transmuted: 0, played: 0 }, log: [] };
+  draw(S.you, 5); draw(S.warden, 5);
+  startYourTurn(true);
+}
+function draw(side, n){
+  for (let i = 0; i < n; i++){
+    if (!side.deck.length) break;
+    if (side.hand.length >= 7){ side.discard++; side.deck.pop(); continue; }
+    side.hand.push(side.deck.pop());
+  }
+}
+function energyFor(turn){ return Math.min(3 + Math.floor((turn - 1) / 2), 6); }
+function log(html){ S.log.push(html); S.log = S.log.slice(-3); }
+function banner(t){ $("banner").textContent = t; }
+
+function startYourTurn(first){
+  S.phase = "you"; S.selected = -1;
+  S.you.maxEnergy = energyFor(S.turn); S.you.energy = S.you.maxEnergy;
+  if (!first){
+    const n = Math.max(0, 1 - S.you.drawPenalty); S.you.drawPenalty = 0;
+    draw(S.you, n);
+    log(n ? "You draw a card. The forge breathes." : "<b>Chrono-Wisp</b> stole your draw!");
+  }
+  banner(S.turn === MAXTURN ? "Final turn — forge it now!" : "Your move, alchemist");
+  render();
+}
+
+/* ---------- damage & death ---------- */
+function hurtHero(side, dmg, who){
+  if (dmg <= 0) return 0;
+  const soaked = Math.min(side.shield, dmg);
+  side.shield -= soaked; const through = dmg - soaked;
+  side.hp -= through;
+  if (who === "warden") S.stats.dealt += through; else S.stats.taken += through;
+  return through;
+}
+function killCheck(side, foe){
+  side.board.forEach((c, i) => {
+    if (c && c.curHp <= 0){
+      side.board[i] = null; side.discard++;
+      log(`<b>${c.name}</b> shatters into slag.`);
+      if (c.onDeath === "slowdraw"){ foe.drawPenalty = 1; log("Its clockwork curse slows the next draw."); }
+    }
+  });
+}
+function checkEnd(){
+  if (S.over) return true;
+  if (S.warden.hp <= 0){ endGame(true); return true; }
+  if (S.you.hp <= 0){ endGame(false, "Your HP reached zero. The Warden's gears never even slowed."); return true; }
+  return false;
+}
+
+/* ---------- rendering ---------- */
+function cardHTML(c, cls){
+  const stats = c.kind === "creature"
+    ? `<div class="stats"><div class="stat atk">⚔ ${c.atk + c.bonusAtk}</div><div class="stat hp">♥ ${c.curHp}</div></div>`
+    : `<div class="stats"><div class="stat">SPELL</div></div>`;
+  return `<div class="card ${cls} ${c.kind}" data-uid="${c.uid}">
+    <div class="cost">${c.cost}</div>
+    <div class="name">${c.name}</div>
+    <div class="art" style="background:radial-gradient(circle at 50% 38%, ${c.hue} 0%, #1c2742 88%);color:#fff8e6">${c.icon}</div>
+    <div class="text">${c.text}</div>${stats}</div>`;
+}
+function render(){
+  if (!S) return;
+  $("hp-you").textContent = Math.max(0, S.you.hp);
+  $("hp-warden").textContent = Math.max(0, S.warden.hp);
+  $("hp-you-fill").style.width = Math.max(0, S.you.hp / MAXHP * 100) + "%";
+  $("hp-warden-fill").style.width = Math.max(0, S.warden.hp / WARDENHP * 100) + "%";
+  $("shield-you").textContent = S.you.shield ? `⛨ ${S.you.shield} Shield` : "";
+  $("shield-warden").textContent = S.warden.shield ? `⛨ ${S.warden.shield} Shield` : "";
+  $("turn-lbl").textContent = `TURN ${S.turn} / ${MAXTURN}`;
+  $("doom-lbl").textContent = S.turn >= MAXTURN ? "⚠ the tenth bell tolls now"
+    : `${MAXTURN - S.turn} turn${MAXTURN - S.turn === 1 ? "" : "s"} before the Warden activates`;
+  $("piles-warden").innerHTML = `Deck <b>${S.warden.deck.length}</b> · Discard <b>${S.warden.discard}</b><br>Energy <b>${S.warden.energy}</b>`;
+  $("piles-you").textContent = `Your deck ${S.you.deck.length} · discard ${S.you.discard}`;
+
+  $("hand-warden").innerHTML = S.warden.hand.map(c => cardHTML(c, "mini")).join("") ||
+    `<div style="color:#7e94bd;font-size:16px;padding-top:44px">— the Warden's hand is empty —</div>`;
+
+  const sel = S.selected >= 0 ? S.you.hand[S.selected] : null;
+  const needSlot = sel && sel.kind === "creature";
+  const boardHTML = (side, mine) => side.board.map((c, i) => {
+    if (c) return `<div class="slot">${cardHTML(c, "onboard")}</div>`;
+    const valid = mine && needSlot && S.phase === "you" && !S.busy;
+    return `<div class="slot ${valid ? "valid" : ""}" data-slot="${i}"><div class="socket">${valid ? "⬇" : "✧"}</div></div>`;
+  }).join("");
+  $("board-warden").innerHTML = boardHTML(S.warden, false);
+  $("board-you").innerHTML = boardHTML(S.you, true);
+
+  $("hand-you").innerHTML = S.you.hand.map((c, i) => {
+    const afford = c.cost <= S.you.energy && S.phase === "you" && !S.busy;
+    return cardHTML(c, `${afford ? "playable" : "dim"} ${i === S.selected ? "selected" : ""}`);
+  }).join("") || `<div style="color:#7e94bd;font-size:16px;padding-top:70px">— your hand is empty —</div>`;
+  [...$("hand-you").children].forEach((el, i) => { if (el.classList.contains("card")) el.onclick = () => selectCard(i); });
+  [...$("board-you").querySelectorAll(".slot.valid")].forEach(el =>
+    el.onclick = () => playSelected(+el.dataset.slot));
+
+  let pips = "";
+  for (let i = 0; i < Math.max(S.you.maxEnergy, S.you.energy); i++)
+    pips += `<span class="pip ${i < S.you.energy ? "" : "spent"}"></span>`;
+  $("pips").innerHTML = pips;
+  $("log").innerHTML = S.log.join("<br>") || "The forge is lit. Play a card, or transmute one for energy.";
+  $("btn-transmute").disabled = !(sel && S.phase === "you" && !S.busy);
+  $("btn-end").disabled = S.phase !== "you" || S.busy || S.over;
+}
+function floatText(anchorId, text, cls){
+  const host = $(anchorId), r = host.getBoundingClientRect(), st = $("stage").getBoundingClientRect();
+  const scale = st.width / 1280;
+  const el = document.createElement("div");
+  el.className = "floatdmg " + (cls || ""); el.textContent = text;
+  el.style.left = ((r.left - st.left) / scale + r.width / scale / 2 - 30) + "px";
+  el.style.top = ((r.top - st.top) / scale + 30) + "px";
+  $("stage").appendChild(el);
+  setTimeout(() => el.remove(), 1300);
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+/* ---------- player actions ---------- */
+function selectCard(i){
+  if (S.busy || S.phase !== "you" || S.over) return;
+  S.selected = S.selected === i ? -1 : i;
+  const c = S.you.hand[i];
+  if (S.selected >= 0 && c.kind === "spell" && c.cost <= S.you.energy){ castSpell(i); return; }
+  if (S.selected >= 0 && c.cost > S.you.energy)
+    log(`<b>${c.name}</b> costs ${c.cost} — transmute a card (T) for +1 energy.`);
+  render();
+}
+function transmute(){
+  if (S.selected < 0 || S.busy || S.phase !== "you") return;
+  const [c] = S.you.hand.splice(S.selected, 1);
+  S.selected = -1; S.you.discard++; S.you.energy++; S.stats.transmuted++;
+  log(`⚗ <b>TRANSMUTE!</b> ${c.name} burns away — <b>+1 energy</b>.`);
+  banner("Transmute! +1 energy");
+  render(); floatText("hero-you", "+1 ⚡", "gold");
+}
+function playSelected(slot){
+  if (S.selected < 0 || S.busy || S.phase !== "you") return;
+  const c = S.you.hand[S.selected];
+  if (!c || c.kind !== "creature" || S.you.board[slot]) return;
+  if (c.cost > S.you.energy){ log(`Not enough energy for <b>${c.name}</b>.`); render(); return; }
+  S.you.hand.splice(S.selected, 1); S.selected = -1;
+  S.you.energy -= c.cost; S.you.board[slot] = c; S.stats.played++;
+  log(`You play <b>${c.name}</b> (${c.atk + c.bonusAtk}/${c.curHp}) in lane ${slot + 1}.`);
+  onPlay(c, S.you, S.warden, "warden");
+  render(); checkEnd();
+}
+function castSpell(i){
+  const c = S.you.hand[i];
+  S.you.hand.splice(i, 1); S.selected = -1; S.you.energy -= c.cost; S.you.discard++; S.stats.played++;
+  applySpell(c, S.you, S.warden, "You");
+  render(); checkEnd();
+}
+function onPlay(c, side, foe, foeWho){
+  if (c.onPlay === "ping2"){
+    const dealt = hurtHero(foe, 2, foeWho);
+    log(`<b>${c.name}</b> singes the ${foeWho === "warden" ? "Warden" : "hero"} for ${dealt}.`);
+    floatText(foeWho === "warden" ? "hero-warden" : "hero-you", "-" + dealt);
+  } else if (c.onPlay === "shield4"){
+    side.shield += 4; log(`<b>${c.name}</b> raises 4 Shield.`);
+  } else if (c.onPlay === "nova3"){
+    foe.board.forEach(e => { if (e) e.curHp -= 3; });
+    log(`<b>${c.name}</b> erupts — 3 damage to every enemy creature!`);
+    killCheck(foe, side);
+  }
+}
+function applySpell(c, side, foe, who){
+  if (c.spell === "acid"){
+    let best = -1, bestAtk = -1;
+    foe.board.forEach((e, i) => { if (e && e.atk + e.bonusAtk > bestAtk){ bestAtk = e.atk + e.bonusAtk; best = i; } });
+    if (best >= 0){ log(`${who} melt${who === "You" ? "" : "s"} <b>${foe.board[best].name}</b> with an Acid Flask!`);
+      foe.board[best].curHp = 0; killCheck(foe, side); }
+    else log(`${who} hurl${who === "You" ? "" : "s"} an Acid Flask at empty air.`);
+  } else if (c.spell === "shard"){
+    side.energy += 2; draw(side, 1);
+    log(`<b>Stone Shard</b>: +2 energy, draw a card.`);
+  } else if (c.spell === "ward"){
+    side.shield += 6; log(`${who} raise${who === "You" ? "" : "s"} an <b>Aegis Ward</b> — 6 Shield.`);
+  } else if (c.spell === "surge"){
+    side.board.forEach(e => { if (e) e.bonusAtk += 2; });
+    log(`<b>Forge Surge!</b> ${who === "You" ? "Your" : "Its"} creatures gain +2 attack.`);
+  }
+}
+
+/* ---------- combat ---------- */
+async function attackPhase(att, def, attWho){
+  for (let lane = 0; lane < LANES; lane++){
+    const c = att.board[lane];
+    if (!c || S.over) continue;
+    const target = def.board[lane];
+    const dmg = c.atk + c.bonusAtk;
+    if (target){
+      target.curHp -= dmg; c.curHp -= target.atk + target.bonusAtk;
+      log(`<b>${c.name}</b> clashes with <b>${target.name}</b> in lane ${lane + 1} (${dmg} dealt).`);
+      render();
+      const el = document.querySelector(`[data-uid="${target.uid}"]`);
+      if (el) el.classList.add("hurt");
+    } else {
+      const dealt = hurtHero(def, dmg, attWho === "you" ? "warden" : "you");
+      log(`<b>${c.name}</b> strikes ${attWho === "you" ? "the Warden" : "you"} for <b>${dealt}</b>!`);
+      render();
+      floatText(attWho === "you" ? "hero-warden" : "hero-you", "-" + dealt);
+    }
+    await sleep(520);
+    killCheck(att, def); killCheck(def, att); render();
+    if (checkEnd()) return;
+  }
+  att.board.forEach(c => { if (c) c.bonusAtk = 0; });
+}
+
+/* ---------- the Warden's brain: greedy + one rule ---------- */
+function wardenPick(){
+  const w = S.warden;
+  const threat = S.you.board.some(c => c && (c.id === "wisp" || c.atk + c.bonusAtk >= 4));
+  const acid = w.hand.findIndex(c => c.spell === "acid" && c.cost <= w.energy);
+  if (threat && acid >= 0) return acid;
+  const shard = w.hand.findIndex(c => c.spell === "shard");
+  if (shard >= 0) return shard;
+  let best = -1, bestScore = -1;
+  w.hand.forEach((c, i) => {
+    if (c.cost > w.energy) return;
+    if (c.kind === "creature" && !w.board.includes(null)) return;
+    if (c.spell === "surge" && !w.board.some(Boolean)) return;
+    if (c.spell === "acid" && !S.you.board.some(Boolean)) return;
+    if (c.spell === "ward" && w.shield >= 6) return;
+    const score = c.cost * 10 + (c.atk || 0);
+    if (score > bestScore){ bestScore = score; best = i; }
+  });
+  return best;
+}
+async function wardenTurn(){
+  const w = S.warden;
+  w.maxEnergy = energyFor(S.turn); w.energy = w.maxEnergy;
+  const n = Math.max(0, 1 - w.drawPenalty); w.drawPenalty = 0;
+  draw(w, n);
+  banner("The Warden moves…"); render();
+  await sleep(650);
+  for (let guard = 0; guard < 8; guard++){
+    const i = wardenPick();
+    if (i < 0 || S.over) break;
+    const c = w.hand[i];
+    w.hand.splice(i, 1); w.energy -= c.cost;
+    if (c.kind === "creature"){
+      const slot = w.board.indexOf(null);
+      w.board[slot] = c;
+      log(`The Warden deploys <b>${c.name}</b> (${c.atk}/${c.curHp}) in lane ${slot + 1}.`);
+      onPlay(c, w, S.you, "you");
+    } else {
+      w.discard++;
+      applySpell(c, w, S.you, "The Warden");
+    }
+    render();
+    if (checkEnd()) return;
+    await sleep(620);
+  }
+  banner("The Warden attacks!"); render();
+  await sleep(450);
+  await attackPhase(w, S.you, "warden");
+}
+
+async function endTurn(){
+  if (S.busy || S.phase !== "you" || S.over) return;
+  S.busy = true; S.selected = -1; S.phase = "combat";
+  banner("Your creatures strike!"); render();
+  await sleep(450);
+  await attackPhase(S.you, S.warden, "you");
+  if (S.over){ S.busy = false; return; }
+  S.phase = "warden";
+  await wardenTurn();
+  S.busy = false;
+  if (S.over) return;
+  if (S.turn >= MAXTURN){
+    endGame(false, "The tenth bell tolls. The Warden activates, and the forge goes dark.");
+    return;
+  }
+  S.turn++;
+  startYourTurn(false);
+}
+function statBoxes(){
+  const items = [
+    [S.turn, "turns taken"], [S.stats.dealt, "damage dealt"],
+    [S.stats.transmuted, "cards transmuted"], [Math.max(0, S.you.hp), "your HP left"],
+  ];
+  return items.map(([v, k]) => `<div class="statbox panel"><div class="v">${v}</div><div class="k">${k}</div></div>`).join("");
+}
+function endGame(won, why){
+  S.over = true; S.phase = "over";
+  show(won ? "scr-win" : "scr-lose");
+  if (won){
+    $("win-stats").innerHTML = statBoxes();
+    const colors = ["#ffd166", "#ff8c42", "#7ee787", "#7ee0ff", "#ff5a3c"];
+    for (let i = 0; i < 42; i++){
+      const s = document.createElement("div");
+      s.className = "spark";
+      s.style.left = (40 + Math.random() * 1200) + "px";
+      s.style.top = (-20 - Math.random() * 160) + "px";
+      s.style.background = colors[i % colors.length];
+      s.style.animationDelay = (Math.random() * 1.6) + "s";
+      $("scr-win").appendChild(s);
+    }
+  } else {
+    if (why) $("lose-sub").textContent = why;
+    $("lose-stats").innerHTML = statBoxes();
+  }
+}
+function show(id){
+  document.querySelectorAll(".screen").forEach(el => el.classList.toggle("on", el.id === id));
+}
+function startMatch(seed){ newGame(seed); show("scr-game"); render(); }
+
+/* ---------- wiring ---------- */
+$("btn-play").onclick = () => startMatch();
+$("btn-help").onclick = () => $("help").classList.add("on");
+$("btn-help-close").onclick = () => $("help").classList.remove("on");
+$("btn-transmute").onclick = transmute;
+$("btn-end").onclick = endTurn;
+$("btn-again-win").onclick = () => startMatch();
+$("btn-again-lose").onclick = () => startMatch();
+document.addEventListener("keydown", e => {
+  const k = e.key.toLowerCase();
+  if ($("scr-title").classList.contains("on")){
+    if (k === "enter" || k === " "){ e.preventDefault(); startMatch(); }
+    if (k === "h") $("help").classList.toggle("on");
+    return;
+  }
+  if (S && S.over){ if (k === "r" || k === "enter") startMatch(); return; }
+  if (!S) return;
+  if (k >= "1" && k <= "7"){ const i = +k - 1; if (i < S.you.hand.length) selectCard(i); }
+  else if (k === "enter" && S.selected >= 0){
+    const slot = S.you.board.indexOf(null);
+    if (slot >= 0) playSelected(slot);
+  }
+  else if (k === "t") transmute();
+  else if (k === "e") endTurn();
+  else if (k === "r") startMatch();
+});
+function fit(){
+  const s = Math.min(innerWidth / 1280, innerHeight / 860, 1);
+  $("stage").style.transform = `scale(${s})`;
+}
+addEventListener("resize", fit); fit();
+
+/* ---------- deterministic screenshot states (?shot=title|table|win|lose) ----------
+   Real game states, arranged so the four entry screenshots show the title,
+   a mid-duel table with both hands, victory and defeat. */
+function shotState(name){
+  if (name === "title"){ show("scr-title"); return; }
+  newGame(20261218);
+  S.turn = 5;
+  S.you.hp = 15; S.warden.hp = 11; S.you.shield = 4; S.warden.shield = 0;
+  S.you.maxEnergy = 5; S.you.energy = 5; S.warden.energy = 2;
+  S.you.deck = S.you.deck.slice(0, 14); S.you.discard = 6;
+  S.warden.deck = S.warden.deck.slice(0, 15); S.warden.discard = 5;
+  S.you.board = [inst("knight"), inst("sprite"), null];
+  S.you.board[0].curHp = 4;
+  S.warden.board = [inst("golem"), inst("hound"), null];
+  S.warden.board[0].curHp = 5;
+  S.you.hand = [inst("phoenix"), inst("flask"), inst("shard"), inst("hound"), inst("ward")];
+  S.warden.hand = [inst("knight"), inst("wisp"), inst("surge"), inst("sprite")];
+  S.stats = { dealt: 13, taken: 9, transmuted: 2, played: 6 };
+  log("⚗ <b>TRANSMUTE!</b> Ember Sprite burns away — <b>+1 energy</b>.");
+  log("<b>Rustbound Knight</b> strikes the Warden for <b>5</b>!");
+  log("The Warden deploys <b>Cinder Hound</b> (3/3) in lane 2.");
+  banner("Transmute! +1 energy — your move");
+  show("scr-game"); render();
+  if (name === "table"){
+    S.selected = 0; render();
+    floatText("hero-warden", "-5");
+    floatText("hero-you", "+1 ⚡", "gold");
+  } else if (name === "win"){
+    S.turn = 8; S.warden.hp = 0; S.you.hp = 9; S.stats.dealt = 30;
+    endGame(true);
+  } else if (name === "lose"){
+    S.turn = 10; S.you.hp = 6; S.warden.hp = 7;
+    endGame(false, "The tenth bell tolls. The Warden activates, and the forge goes dark.");
+  }
+}
+/* title-screen card fan: five real cards, fanned like a hand */
+$("title-fan").innerHTML = ["sprite", "golem", "phoenix", "flask", "knight"]
+  .map((id, i) => cardHTML(inst(id), "").replace('class="card ',
+    `style="transform:rotate(${(i - 2) * 7}deg) translateY(${Math.abs(i - 2) * 10}px) scale(.8);transform-origin:top center" class="card `))
+  .join("");
+const shot = new URLSearchParams(location.search).get("shot");
+if (shot) shotState(shot);
+</script>
+</body>
+</html>
